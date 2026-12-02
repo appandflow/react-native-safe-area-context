@@ -121,6 +121,7 @@ void updateStateImmediately(const State &state, Callback &&callback)
   }
 }
 
+#if TARGET_OS_IPHONE
 - (void)safeAreaInsetsDidChange
 {
   [super safeAreaInsetsDidChange];
@@ -130,6 +131,7 @@ void updateStateImmediately(const State &state, Callback &&callback)
     [self updateStateIfNecessaryMeasuringCorners:YES];
   }
 }
+#endif
 
 - (void)safeAreaProviderInsetsDidChange:(NSNotification *)notification
 {
