@@ -52,14 +52,21 @@ export default {
   }),
   // Provide a simpler implementation with default values.
   SafeAreaProvider: ({ children, initialMetrics }: SafeAreaProviderProps) => {
+    const insets = initialMetrics?.insets ?? MOCK_INITIAL_METRICS.insets;
     return (
       <RNSafeAreaContext.SafeAreaFrameContext.Provider
         value={initialMetrics?.frame ?? MOCK_INITIAL_METRICS.frame}
       >
-        <RNSafeAreaContext.SafeAreaInsetsContext.Provider
-          value={initialMetrics?.insets ?? MOCK_INITIAL_METRICS.insets}
-        >
-          {children}
+        <RNSafeAreaContext.SafeAreaInsetsContext.Provider value={insets}>
+          <RNSafeAreaContext.SafeAreaCornerAdaptedInsetsContext.Provider
+            value={{
+              vertical: initialMetrics?.verticalCornerAdaptedInsets ?? insets,
+              horizontal:
+                initialMetrics?.horizontalCornerAdaptedInsets ?? insets,
+            }}
+          >
+            {children}
+          </RNSafeAreaContext.SafeAreaCornerAdaptedInsetsContext.Provider>
         </RNSafeAreaContext.SafeAreaInsetsContext.Provider>
       </RNSafeAreaContext.SafeAreaFrameContext.Provider>
     );
