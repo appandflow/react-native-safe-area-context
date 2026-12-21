@@ -33,16 +33,20 @@ import mockSafeAreaContext from 'react-native-safe-area-context/jest/mock';
 jest.mock('react-native-safe-area-context', () => mockSafeAreaContext);
 ```
 
-To have more control over the test values it is also possible to pass `initialMetrics` to
-`SafeAreaProvider` to provide mock data for frame and insets.
+To test a layout with non-zero safe area insets, pass `initialMetrics` to the
+mocked `SafeAreaProvider`. Descendants using `useSafeAreaFrame()` and
+`useSafeAreaInsets()` receive those values instead of the mock defaults.
 
 ```tsx
-export function TestSafeAreaProvider({ children }) {
+import type { PropsWithChildren } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+export function TestSafeAreaProvider({ children }: PropsWithChildren) {
   return (
     <SafeAreaProvider
       initialMetrics={{
-        frame: { x: 0, y: 0, width: 0, height: 0 },
-        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}
     >
       {children}
