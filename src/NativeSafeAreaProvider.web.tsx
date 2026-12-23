@@ -12,6 +12,12 @@ const CSSTransitions: Record<string, string> = {
   OTransition: 'oTransitionEnd',
 };
 
+// React versions before 18 don't have startTransition. Bundlers report a missing
+// export for React.startTransition there, so look it up by a constant.
+const START_TRANSITION = 'startTransition';
+const startTransition: (callback: () => void) => void =
+  React[START_TRANSITION] ?? ((callback) => callback());
+
 export function NativeSafeAreaProvider({
   children,
   style,
@@ -102,7 +108,22 @@ export function NativeSafeAreaProvider({
     };
     element.addEventListener(getSupportedTransitionEvent(), onEnd);
     window.addEventListener('resize', onEnd);
-    onEnd();
+
+    // These measurements can run while the page is still hydrating. A regular
+    // update that reaches a Suspense boundary before it hydrates makes React
+    // discard its server-rendered HTML, but a transition lets it hydrate first.
+    // Window resizes stay urgent so they paint in the same frame.
+    const measure = () => {
+      if (providerElement?.firstChild) {
+        startTransition(onEnd);
+      } else {
+        // An empty provider has no HTML to keep, and SafeAreaProvider may be
+        // waiting for this measurement to render its children. In a transition,
+        // React would not show a Suspense fallback if those children suspend.
+        onEnd();
+      }
+    };
+    measure();
 
     let resizeObserver: ResizeObserver | null = null;
     if (canMeasureProviderElement) {
@@ -112,7 +133,7 @@ export function NativeSafeAreaProvider({
       // change. This matches the native implementations, which are driven
       // by layout and inset change events, and keeps scrolling free of
       // per-frame measurement work.
-      resizeObserver = new ResizeObserver(onEnd);
+      resizeObserver = new ResizeObserver(measure);
       resizeObserver.observe(providerElement);
     }
 
