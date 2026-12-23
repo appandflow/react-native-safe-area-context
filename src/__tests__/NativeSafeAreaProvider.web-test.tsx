@@ -12,7 +12,8 @@ import {
 } from '@jest/globals';
 import * as React from 'react';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server.node';
 import type {
   EdgeInsets,
   InsetChangeNativeCallback,
@@ -242,6 +243,71 @@ describe('NativeSafeAreaProvider.web', () => {
       insets: WINDOW_INSETS,
       frame: { x: 0, y: 0, width: 1280, height: 800 },
     });
+  });
+
+  it('keeps server-rendered HTML when it measures before a Suspense boundary hydrates', async () => {
+    const FrameWidthContext = React.createContext(0);
+    let isLoading = false;
+    let finishLoading = () => {};
+    const loading = new Promise<void>((resolve) => {
+      finishLoading = resolve;
+    });
+
+    function Content() {
+      React.useContext(FrameWidthContext);
+      if (isLoading) {
+        React.use(loading);
+      }
+      return <button>Content</button>;
+    }
+
+    // React only discards the HTML when a component that did not update sits
+    // between the provider and the Suspense boundary.
+    function Page() {
+      return (
+        <React.Suspense>
+          <Content />
+        </React.Suspense>
+      );
+    }
+
+    function App({ children }: { children: React.ReactNode }) {
+      const [frameWidth, setFrameWidth] = React.useState(0);
+      const onInsetsChange = React.useCallback<InsetChangeNativeCallback>(
+        (event) => setFrameWidth(event.nativeEvent.frame.width),
+        [],
+      );
+      return (
+        <FrameWidthContext.Provider value={frameWidth}>
+          <NativeSafeAreaProvider onInsetsChange={onInsetsChange}>
+            {children}
+          </NativeSafeAreaProvider>
+        </FrameWidthContext.Provider>
+      );
+    }
+
+    const app = (
+      <App>
+        <Page />
+      </App>
+    );
+    const newHost = document.createElement('div');
+    document.body.appendChild(newHost);
+    host = newHost;
+    newHost.innerHTML = renderToString(app);
+    const serverButton = newHost.querySelector('button');
+    expect(serverButton).not.toBeNull();
+
+    isLoading = true;
+    await act(async () => {
+      root = hydrateRoot(newHost, app);
+    });
+    rectMock.mockReturnValue(makeRect(0, 0, 800, WINDOW_HEIGHT));
+    await act(async () => triggerResizeObservers());
+    isLoading = false;
+    await act(async () => finishLoading());
+
+    expect(newHost.querySelector('button')).toBe(serverButton);
   });
 
   it('does not update metrics on a position-only change (known limitation)', () => {
