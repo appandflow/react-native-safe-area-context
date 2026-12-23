@@ -20,10 +20,17 @@ import type {
   Metrics,
 } from '../SafeArea.types';
 import { NativeSafeAreaProvider } from '../NativeSafeAreaProvider.web';
+import { SafeAreaProvider, useSafeAreaFrame } from '../SafeAreaContext';
+
+jest.mock('../NativeSafeAreaProvider', () =>
+  jest.requireActual('../NativeSafeAreaProvider.web'),
+);
 
 jest.mock('react-native', () => {
   const ReactActual = jest.requireActual<typeof React>('react');
   return {
+    Dimensions: { get: () => ({ width: 0, height: 0 }) },
+    StyleSheet: { create: (styles: unknown) => styles },
     View: ReactActual.forwardRef<
       HTMLDivElement,
       { children?: React.ReactNode }
@@ -246,7 +253,6 @@ describe('NativeSafeAreaProvider.web', () => {
   });
 
   it('keeps server-rendered HTML when it measures before a Suspense boundary hydrates', async () => {
-    const FrameWidthContext = React.createContext(0);
     let isLoading = false;
     let finishLoading = () => {};
     const loading = new Promise<void>((resolve) => {
@@ -254,7 +260,7 @@ describe('NativeSafeAreaProvider.web', () => {
     });
 
     function Content() {
-      React.useContext(FrameWidthContext);
+      useSafeAreaFrame();
       if (isLoading) {
         React.use(loading);
       }
@@ -271,25 +277,15 @@ describe('NativeSafeAreaProvider.web', () => {
       );
     }
 
-    function App({ children }: { children: React.ReactNode }) {
-      const [frameWidth, setFrameWidth] = React.useState(0);
-      const onInsetsChange = React.useCallback<InsetChangeNativeCallback>(
-        (event) => setFrameWidth(event.nativeEvent.frame.width),
-        [],
-      );
-      return (
-        <FrameWidthContext.Provider value={frameWidth}>
-          <NativeSafeAreaProvider onInsetsChange={onInsetsChange}>
-            {children}
-          </NativeSafeAreaProvider>
-        </FrameWidthContext.Provider>
-      );
-    }
-
     const app = (
-      <App>
+      <SafeAreaProvider
+        initialMetrics={{
+          insets: WINDOW_INSETS,
+          frame: { x: 0, y: 0, width: 0, height: 0 },
+        }}
+      >
         <Page />
-      </App>
+      </SafeAreaProvider>
     );
     const newHost = document.createElement('div');
     document.body.appendChild(newHost);
@@ -308,6 +304,37 @@ describe('NativeSafeAreaProvider.web', () => {
     await act(async () => finishLoading());
 
     expect(newHost.querySelector('button')).toBe(serverButton);
+  });
+
+  it('shows a Suspense fallback above a provider without initialMetrics', async () => {
+    const loading = new Promise<void>(() => {});
+    function Content() {
+      React.use(loading);
+      return null;
+    }
+
+    const newHost = document.createElement('div');
+    document.body.appendChild(newHost);
+    host = newHost;
+    const newRoot = createRoot(newHost);
+    root = newRoot;
+
+    // act() always shows fallbacks, which would hide a missing one.
+    const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    environment.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      newRoot.render(
+        <React.Suspense fallback="Loading">
+          <SafeAreaProvider>
+            <Content />
+          </SafeAreaProvider>
+        </React.Suspense>,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(newHost.textContent).toBe('Loading');
+    } finally {
+      environment.IS_REACT_ACT_ENVIRONMENT = true;
+    }
   });
 
   it('does not update metrics on a position-only change (known limitation)', () => {

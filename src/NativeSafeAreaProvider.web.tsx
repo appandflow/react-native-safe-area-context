@@ -113,8 +113,17 @@ export function NativeSafeAreaProvider({
     // update that reaches a Suspense boundary before it hydrates makes React
     // discard its server-rendered HTML, but a transition lets it hydrate first.
     // Window resizes stay urgent so they paint in the same frame.
-    const measureInTransition = () => startTransition(onEnd);
-    measureInTransition();
+    const measure = () => {
+      if (providerElement?.firstChild) {
+        startTransition(onEnd);
+      } else {
+        // An empty provider has no HTML to keep, and SafeAreaProvider may be
+        // waiting for this measurement to render its children. In a transition,
+        // React would not show a Suspense fallback if those children suspend.
+        onEnd();
+      }
+    };
+    measure();
 
     let resizeObserver: ResizeObserver | null = null;
     if (canMeasureProviderElement) {
@@ -124,7 +133,7 @@ export function NativeSafeAreaProvider({
       // change. This matches the native implementations, which are driven
       // by layout and inset change events, and keeps scrolling free of
       // per-frame measurement work.
-      resizeObserver = new ResizeObserver(measureInTransition);
+      resizeObserver = new ResizeObserver(measure);
       resizeObserver.observe(providerElement);
     }
 
