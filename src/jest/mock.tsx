@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import React, { useContext } from 'react';
 import type {
+  CornerAdaptedInsets,
   EdgeInsets,
   InsetChangedEvent,
   Metrics,
@@ -11,6 +12,7 @@ import type {
 import type {
   SafeAreaListenerProps,
   SafeAreaProviderProps,
+  UseSafeAreaInsetsOptions,
   WithSafeAreaInsetsProps,
 } from '../SafeAreaContext';
 
@@ -31,9 +33,16 @@ const MOCK_INITIAL_METRICS: Metrics = {
 
 const SafeAreaInsetsContext = React.createContext<EdgeInsets | null>(null);
 const SafeAreaFrameContext = React.createContext<Rect | null>(null);
+const SafeAreaCornerAdaptedInsetsContext =
+  React.createContext<CornerAdaptedInsets | null>(null);
 
-const useSafeAreaInsets = jest.fn(() => {
-  return useContext(SafeAreaInsetsContext) ?? MOCK_INITIAL_METRICS.insets;
+const useSafeAreaInsets = jest.fn((options?: UseSafeAreaInsetsOptions) => {
+  const insets =
+    useContext(SafeAreaInsetsContext) ?? MOCK_INITIAL_METRICS.insets;
+  const cornerInsets = useContext(SafeAreaCornerAdaptedInsetsContext);
+  return options?.cornerAdaptation != null
+    ? (cornerInsets?.[options.cornerAdaptation] ?? insets)
+    : insets;
 });
 
 const useSafeAreaFrame = jest.fn(() => {
@@ -93,6 +102,7 @@ const withSafeAreaInsets = <T,>(
 export default {
   SafeAreaInsetsContext,
   SafeAreaFrameContext,
+  SafeAreaCornerAdaptedInsetsContext,
   SafeAreaProvider,
   SafeAreaListener,
   SafeAreaView,

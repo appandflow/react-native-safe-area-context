@@ -8,6 +8,7 @@ it('preserves the package runtime export surface', () => {
   expect(Object.keys(mockSafeAreaContext).sort()).toEqual([
     'SafeAreaConsumer',
     'SafeAreaContext',
+    'SafeAreaCornerAdaptedInsetsContext',
     'SafeAreaFrameContext',
     'SafeAreaInsetsContext',
     'SafeAreaListener',
@@ -70,4 +71,45 @@ it('maps native inset events to SafeAreaListener callbacks', () => {
   });
 
   expect(onChange).toHaveBeenCalledWith(metrics);
+});
+
+it('reads corner-adapted insets, and the regular ones without them', () => {
+  const insets = { top: 10, right: 20, bottom: 30, left: 40 };
+  const vertical = { top: 15, right: 20, bottom: 35, left: 40 };
+  const onRender = jest.fn();
+
+  const Probe = () => {
+    onRender({
+      regular: mockSafeAreaContext.useSafeAreaInsets(),
+      vertical: mockSafeAreaContext.useSafeAreaInsets({
+        cornerAdaptation: 'vertical',
+      }),
+    });
+    return null;
+  };
+  const metrics: Metrics = {
+    frame: { x: 0, y: 0, width: 300, height: 600 },
+    insets,
+  };
+
+  render(
+    <mockSafeAreaContext.SafeAreaProvider initialMetrics={metrics}>
+      <Probe />
+    </mockSafeAreaContext.SafeAreaProvider>,
+  );
+  expect(onRender).toHaveBeenLastCalledWith({
+    regular: insets,
+    vertical: insets,
+  });
+
+  render(
+    <mockSafeAreaContext.SafeAreaProvider initialMetrics={metrics}>
+      <mockSafeAreaContext.SafeAreaCornerAdaptedInsetsContext.Provider
+        value={{ vertical, horizontal: insets }}
+      >
+        <Probe />
+      </mockSafeAreaContext.SafeAreaCornerAdaptedInsetsContext.Provider>
+    </mockSafeAreaContext.SafeAreaProvider>,
+  );
+  expect(onRender).toHaveBeenLastCalledWith({ regular: insets, vertical });
 });
