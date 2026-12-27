@@ -47,15 +47,36 @@ UIEdgeInsets RNCSafeAreaInsetsWithCornerAdaptation(UIView *view, RNCSafeAreaCorn
 #if (defined(__IPHONE_26_0) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_26_0) || \
     (defined(__TVOS_26_0) && __TV_OS_VERSION_MAX_ALLOWED >= __TVOS_26_0)
   if (@available(iOS 26.0, tvOS 26.0, visionOS 26.0, *)) {
+    UIViewLayoutRegion *region = nil;
     switch (cornerAdaptation) {
       case RNCSafeAreaCornerAdaptationVertical:
-        return [view edgeInsetsForLayoutRegion:[UIViewLayoutRegion safeAreaLayoutRegionWithCornerAdaptation:
-                                                                       UIViewLayoutRegionAdaptivityAxisVertical]];
+        region = [UIViewLayoutRegion safeAreaLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisVertical];
+        break;
       case RNCSafeAreaCornerAdaptationHorizontal:
-        return [view edgeInsetsForLayoutRegion:[UIViewLayoutRegion safeAreaLayoutRegionWithCornerAdaptation:
-                                                                       UIViewLayoutRegionAdaptivityAxisHorizontal]];
+        region =
+            [UIViewLayoutRegion safeAreaLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisHorizontal];
+        break;
       case RNCSafeAreaCornerAdaptationNone:
         break;
+    }
+    if (region != nil) {
+      UIEdgeInsets insets = [view edgeInsetsForLayoutRegion:region];
+      // On iPadOS windowed apps, the window controls are only included in the
+      // layout region insets when they are measured on the window itself, not
+      // on a subview. Measure the window as well and take the larger inset per
+      // edge, translated into the view's coordinate space.
+      UIWindow *window = view.window;
+      if (window != nil && window != view) {
+        UIEdgeInsets windowInsets = [window edgeInsetsForLayoutRegion:region];
+        CGRect frame = [view convertRect:view.bounds toView:nil];
+        insets.top = MAX(insets.top, MAX(0.0, windowInsets.top - frame.origin.y));
+        insets.left = MAX(insets.left, MAX(0.0, windowInsets.left - frame.origin.x));
+        insets.bottom =
+            MAX(insets.bottom, MAX(0.0, windowInsets.bottom - (window.bounds.size.height - CGRectGetMaxY(frame))));
+        insets.right =
+            MAX(insets.right, MAX(0.0, windowInsets.right - (window.bounds.size.width - CGRectGetMaxX(frame))));
+      }
+      return insets;
     }
   }
 #endif
