@@ -60,11 +60,13 @@ private fun getRootWindowInsetsCompat(
     dispatchedInsets: WindowInsets?,
 ): EdgeInsets? {
   return when {
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-        maxInsets(
-            getRootWindowInsetsCompatR(rootView.rootWindowInsets),
-            getRootWindowInsetsCompatR(dispatchedInsets),
-        )
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+      val rootInsets = rootView.rootWindowInsets
+      maxInsets(
+          getRootWindowInsetsCompatR(rootInsets),
+          withoutKeyboard(getRootWindowInsetsCompatR(dispatchedInsets), rootInsets),
+      )
+    }
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
         maxInsets(
             getRootWindowInsetsCompatM(rootView.rootWindowInsets),
@@ -72,6 +74,21 @@ private fun getRootWindowInsetsCompat(
         )
     else -> getRootWindowInsetsCompatBase(rootView)
   }
+}
+
+// An ancestor that rebuilds the insets it dispatches from the legacy system window insets, as React
+// Native's translucent StatusBar does, folds the soft keyboard into the system bars' bottom inset.
+// The keyboard is never part of the safe area, as on iOS, so while it is up the dispatched bottom
+// inset counts for no more than the root's own. That also caps any real extra bottom inset an
+// ancestor dispatches, such as a custom bottom bar, while the keyboard is up, since the two
+// can't be told apart.
+@RequiresApi(Build.VERSION_CODES.R)
+private fun withoutKeyboard(dispatched: EdgeInsets?, rootInsets: WindowInsets?): EdgeInsets? {
+  if (dispatched == null || rootInsets == null || !rootInsets.isVisible(WindowInsets.Type.ime())) {
+    return dispatched
+  }
+  val rootBottom = getRootWindowInsetsCompatR(rootInsets)?.bottom ?: return dispatched
+  return dispatched.copy(bottom = min(dispatched.bottom, rootBottom))
 }
 
 // Ancestors also lower the insets they dispatch without making that area safe. For example React
